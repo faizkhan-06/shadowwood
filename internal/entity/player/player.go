@@ -25,3 +25,7 @@ func (p *Player) HitboxAt(x, y float64) image.Rectangle {
 	minY := int(math.Round(y)) + 10
 	return image.Rect(minX, minY, minX+10, minY+6)
 }
+
+func (p *Player) SortY() float64 {
+	return p.Y + 16 // Bottom of the 16x16 sprite
+}

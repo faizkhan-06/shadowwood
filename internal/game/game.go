@@ -1,6 +1,8 @@
 package game
 
 import (
+	"sort"
+
 	"github.com/faizkhan-06/shadowwood/internal/animation"
 	"github.com/faizkhan-06/shadowwood/internal/camera"
 	"github.com/faizkhan-06/shadowwood/internal/entity/player"
@@ -12,6 +14,11 @@ const (
 	ScreenWidth  = 426
 	ScreenHeight = 240
 )
+
+type Renderable interface {
+	SortY() float64
+	Draw(screen *ebiten.Image, cam *camera.Camera)
+}
 
 type Game struct {
 	World  *world.World
@@ -46,10 +53,9 @@ func NewGame() (*Game, error) {
 	cam := camera.NewCamera(ScreenWidth, ScreenHeight, gameWorld.PixelWidth(), gameWorld.PixelHeight())
 
 	// Snap camera to player immediately on spawn (clamped to map bounds)
-	cam.Follow(p.X, p.Y, 16, 16)
 	cam.X = p.X + 8 - ScreenWidth/2
 	cam.Y = p.Y + 8 - ScreenHeight/2
-	cam.Follow(p.X, p.Y, 16, 16) // Re-apply clamping
+	cam.Follow(p.X, p.Y, 16, 16)
 
 	return &Game{
 		World:  gameWorld,
@@ -66,8 +72,24 @@ func (g *Game) Update() error {
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	g.World.Draw(screen, g.Camera)
-	g.Player.Draw(screen, g.Camera)
+	// 1. Ground and lower layers
+	g.World.DrawBottom(screen, g.Camera)
+
+	// 2. Y-sorted entities (Player, NPCs, Enemies)
+	renderables := []Renderable{
+		g.Player,
+	}
+
+	sort.Slice(renderables, func(i, j int) bool {
+		return renderables[i].SortY() < renderables[j].SortY()
+	})
+
+	for _, r := range renderables {
+		r.Draw(screen, g.Camera)
+	}
+
+	// 3. Tree tops, roofs, and foreground layers
+	g.World.DrawTop(screen, g.Camera)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {

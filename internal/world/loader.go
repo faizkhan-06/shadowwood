@@ -9,60 +9,74 @@ import (
 	"github.com/lafriks/go-tiled/render"
 )
 
-func Loadmap(path string) (*ebiten.Image, []image.Rectangle, error) {
+func Loadmap(path string) (*ebiten.Image, *ebiten.Image, []image.Rectangle, error) {
 	var colliders []image.Rectangle
 
 	tiledMap, err := tiled.LoadFile(path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to load map: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to load map: %w", err)
 	}
 
 	renderer, err := render.NewRenderer(tiledMap)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to create map renderer: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to create map renderer: %w", err)
 	}
 	defer renderer.Clear()
 
-	if err := renderer.RenderVisibleLayers(); err != nil {
-		return nil, nil, fmt.Errorf("failed to render map layers: %w", err)
+	// 1. Render all visible layers BELOW the player into BottomImage
+	for i, layer := range tiledMap.Layers {
+		if !layer.Visible || layer.Name == "Collision" || layer.Name == "AbovePlayer" {
+			continue
+		}
+		if err := renderer.RenderLayer(i); err != nil {
+			return nil, nil, nil, fmt.Errorf("failed to render bottom layer %s: %w", layer.Name, err)
+		}
 	}
+	bottomImage := ebiten.NewImageFromImage(renderer.Result)
 
-	gameImage := ebiten.NewImageFromImage(renderer.Result)
+	renderer.Clear()
 
-	// Extract colliders from Object Layer named "Collisions"
+	// 2. Render "AbovePlayer" layer into TopImage
+	for i, layer := range tiledMap.Layers {
+		if !layer.Visible || layer.Name != "AbovePlayer" {
+			continue
+		}
+		if err := renderer.RenderLayer(i); err != nil {
+			return nil, nil, nil, fmt.Errorf("failed to render AbovePlayer layer: %w", err)
+		}
+	}
+	topImage := ebiten.NewImageFromImage(renderer.Result)
+
+	// 3. Extract colliders from Object Layer named "Collisions"
 	for _, group := range tiledMap.ObjectGroups {
 		if group.Name == "Collisions" {
 			for _, obj := range group.Objects {
-				rect := image.Rect(
-					int(obj.X),
-					int(obj.Y),
-					int(obj.X+obj.Width),
-					int(obj.Y+obj.Height),
-				)
-				colliders = append(colliders, rect)
+				colliders = append(colliders, image.Rect(
+					int(obj.X), int(obj.Y),
+					int(obj.X+obj.Width), int(obj.Y+obj.Height),
+				))
 			}
 		}
 	}
 
-	// Extract colliders from Tile Layer named "Collision"
+	// 4. Extract colliders from "Collision" and "TreesAndLargeObjects" tile layers
 	for _, layer := range tiledMap.Layers {
-		if layer.Name == "Collision" {
+		if layer.Name == "Collision" || layer.Name == "TreesAndLargeObjects" {
 			for y := 0; y < tiledMap.Height; y++ {
 				for x := 0; x < tiledMap.Width; x++ {
 					tile := layer.Tiles[y*tiledMap.Width+x]
 					if tile != nil && !tile.IsNil() {
-						rect := image.Rect(
+						colliders = append(colliders, image.Rect(
 							x*tiledMap.TileWidth,
 							y*tiledMap.TileHeight,
 							(x+1)*tiledMap.TileWidth,
 							(y+1)*tiledMap.TileHeight,
-						)
-						colliders = append(colliders, rect)
+						))
 					}
 				}
 			}
 		}
 	}
 
-	return gameImage, colliders, nil
+	return bottomImage, topImage, colliders, nil
 }
