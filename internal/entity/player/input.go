@@ -4,10 +4,12 @@ import (
 	"math"
 
 	"github.com/faizkhan-06/shadowwood/internal/animation"
+	"github.com/faizkhan-06/shadowwood/internal/world"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-func (p *Player) HandleInput() {
+// In internal/entity/player/input.go
+func (p *Player) HandleInput(w *world.World) {
 	var dx, dy float64
 
 	if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyLeft) {
@@ -23,23 +25,28 @@ func (p *Player) HandleInput() {
 		dy++
 	}
 
-	// No movement
 	if dx == 0 && dy == 0 {
 		p.State = animation.Idle
 		p.Animator.Play(p.State, p.Direction)
 		return
 	}
 
-	// Normalize movement
 	length := math.Sqrt(dx*dx + dy*dy)
 	dx /= length
 	dy /= length
 
-	// Update position
-	p.X += dx * p.Speed
-	p.Y += dy * p.Speed
+	// Check X movement independently
+	nextX := p.X + dx*p.Speed
+	if !w.IsColliding(p.HitboxAt(nextX, p.Y)) {
+		p.X = nextX
+	}
 
-	// Update direction
+	// Check Y movement independently
+	nextY := p.Y + dy*p.Speed
+	if !w.IsColliding(p.HitboxAt(p.X, nextY)) {
+		p.Y = nextY
+	}
+
 	if math.Abs(dx) > math.Abs(dy) {
 		if dx > 0 {
 			p.Direction = animation.Right
@@ -48,16 +55,17 @@ func (p *Player) HandleInput() {
 		}
 	} else {
 		if dy > 0 {
-			p.Direction = animation.Down // Moving down (+Y)
+			p.Direction = animation.Down
 		} else {
-			p.Direction = animation.Up // Moving up (-Y)
+			p.Direction = animation.Up
 		}
 	}
 
 	p.State = animation.Walk
 	p.Animator.Play(p.State, p.Direction)
 }
-func (p *Player) Update() {
-	p.HandleInput()
+
+func (p *Player) Update(w *world.World) {
+	p.HandleInput(w)
 	p.Animator.Update()
 }

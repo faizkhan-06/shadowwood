@@ -1,6 +1,7 @@
 package world
 
 import (
+	"image"
 	"math"
 
 	"github.com/faizkhan-06/shadowwood/internal/camera"
@@ -8,18 +9,35 @@ import (
 )
 
 type World struct {
-	MapImage *ebiten.Image
+	MapImage  *ebiten.Image
+	Colliders []image.Rectangle
 }
 
 func New(path string) (*World, error) {
-	mapImage, err := Loadmap(path)
+	mapImage, colliders, err := Loadmap(path)
 	if err != nil {
 		return nil, err
 	}
 
 	return &World{
-		MapImage: mapImage,
+		MapImage:  mapImage,
+		Colliders: colliders,
 	}, nil
+}
+
+func (w *World) IsColliding(rect image.Rectangle) bool {
+	// Keep player inside map edges
+	if rect.Min.X < 0 || rect.Min.Y < 0 ||
+		rect.Max.X > int(w.PixelWidth()) || rect.Max.Y > int(w.PixelHeight()) {
+		return true
+	}
+
+	for _, c := range w.Colliders {
+		if rect.Overlaps(c) {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *World) PixelWidth() float64 {

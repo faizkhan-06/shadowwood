@@ -26,8 +26,8 @@ func NewGame() (*Game, error) {
 	}
 
 	p := &player.Player{
-		X:         49,
-		Y:         54,
+		X:         784,
+		Y:         864,
 		Speed:     1.5,
 		State:     animation.Idle,
 		Direction: animation.Down,
@@ -59,7 +59,7 @@ func NewGame() (*Game, error) {
 }
 
 func (g *Game) Update() error {
-	g.Player.Update()
+	g.Player.Update(g.World)
 	g.Camera.Follow(g.Player.X, g.Player.Y, 16, 16)
 
 	return nil
